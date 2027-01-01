@@ -298,6 +298,7 @@ describe('Offline Emulated Browser QA across all routes, roles, stories, and fau
     await app.publishDataFiles([
       ...published.files,
       { path: "/data/profiles.json", bytes: profilesBytes },
+      { path: "/data/profiles-browser.json", bytes: profilesBytes },
       { path: "/data/record.json", bytes: recordBytes },
       { path: cycleIndexUrl, bytes: cycle.indexBytes },
       { path: cycle.proposalPath, bytes: cycle.proposalBytes },

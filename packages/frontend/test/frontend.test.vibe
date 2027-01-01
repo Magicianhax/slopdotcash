@@ -3905,13 +3905,13 @@ function routedTo(world: { readonly fetch: typeof globalThis.fetch }) {
   })
 
   layer(Layer.mergeAll(DisputesSite, webCrypto), { excludeTestServices: true, timeout: "300 seconds" })((it) => {
-    it.effect('A recipient files a Points dispute from the Inbox, lists it, and loses the view when the account changes; the profile resolves the member (spec/points/disputes.md, "Story: A recipient disputes their own current Points record privately"; spec/points/disputes.md, "Only the recipient of the current revision files, and a repeated filing returns the first"; spec/frontend/navigation.md, "A private read belongs to the current account and navigation lifetime"; spec/frontend/views.md, "A profile login resolves through membership, current actors, directory and journal in that order, and any current source vetoes a stale login")', () => effect {
+    it.effect('A recipient files a Points dispute from the Inbox, lists it, and loses the view when the account changes; the profile resolves the member (spec/points/disputes.md, "Story: A recipient disputes their own current Points record privately"; spec/points/disputes.md, "Only the recipient of the current revision files, and a repeated filing returns the first"; spec/frontend/navigation.md, "A private read belongs to the current account and navigation lifetime"; spec/frontend/views.md, "A profile login resolves through membership, current actors, directory and journal in that order, and any current source vetoes a stale login"; spec/frontend/views.md, "A profile page reads the compact browser census")', () => effect {
       const { world } = try Browser
       const recipientToken = try seeded(world, member("42", "recipient", recipientNode))
       const bystanderToken = try seeded(world, member("43", "bystander"))
       const current = try seeded(world, retained("manual-award-1", 90, "2026-11-16T10:00:00.000Z"))
       try seeded(world, retained("manual-award-2", 40, "2026-09-01T10:00:00.000Z"))
-      world.files.set("/data/profiles.json", JSON.stringify({ schemaVersion: "2", startedAt: seededAt, generatedAt: seededAt, repositories: [], people: [{ id: recipientNode, login: "recipient", avatarUrl: "https://avatars.githubusercontent.com/u/42", repositories: [] }] }))
+      world.files.set("/data/profiles-browser.json", JSON.stringify({ schemaVersion: "2", startedAt: seededAt, generatedAt: seededAt, repositories: [], people: [{ id: recipientNode, login: "recipient", avatarUrl: "https://avatars.githubusercontent.com/u/42", repositories: [] }] }))
       world.useCookie(recipientToken)
       const onPage = try page(world)
       provide onPage {
@@ -3952,6 +3952,22 @@ function routedTo(world: { readonly fetch: typeof globalThis.fetch }) {
           profile: ["member", "recipient", "https://github.com/recipient"],
           changed: "43",
         })
+      }
+    })
+
+    it.effect('The profile census read uses the compact browser file and refuses one over the browser bound (spec/frontend/views.md, "A profile page reads the compact browser census"; spec/points/profiles.md, "The browser census keeps every person and omits issue history")', () => effect {
+      const { world } = try Browser
+      world.files.set("/data/profiles.json", JSON.stringify({ schemaVersion: "2", startedAt: seededAt, generatedAt: seededAt, repositories: [], people: [], issues: { firstObservedAt: seededAt, repositories: [], items: [], note: "n".repeat(9 * 1024 * 1024) } }))
+      world.files.set("/data/profiles-browser.json", JSON.stringify({ schemaVersion: "2", startedAt: seededAt, generatedAt: seededAt, repositories: [], people: [{ id: recipientNode, login: "recipient", avatarUrl: "https://avatars.githubusercontent.com/u/42", repositories: [] }] }))
+      const onPage = try page(world)
+      provide onPage {
+        const compact = try loadProfiles()
+        world.files.set("/data/profiles-browser.json", "x".repeat(8 * 1024 * 1024 + 1))
+        const oversized = loadProfiles() catch (error) => error._tag
+        try same(
+          { login: compact.people[0]?.login, issues: "issues" in compact, oversized },
+          { login: "recipient", issues: false, oversized: "BodyTooLarge" },
+        )
       }
     })
   })

@@ -16,7 +16,7 @@ export { DisputeAnswer, DisputeDetail, DisputeFiling, DisputeView, DisputedAward
 export { EventContributor, EventStanding, eventStanding } from "./eventStandings.vibe"
 export { ProtectedPointMonth, ProtectedPointMonths, protectedMonthsRoute } from "./protectedMonths.vibe"
 export { FinalizedTraceRunRow, FinalizedTraceRuns, finalizedTracesRoute } from "./finalizedTraces.vibe"
-export { CensusRepository, ProfileIndex, ProfileIssue, ProfileIssueEvent, ProfileIssueHistory, ProfileRecord, ProfilesInvalid, contributorPullSearchUrl, issueHistoryReconciles, profileCounts, profileIndexOf } from "../profiles/shape.vibe"
+export { CensusRepository, ProfileIndex, ProfileIssue, ProfileIssueEvent, ProfileIssueHistory, ProfileRecord, ProfilesInvalid, browserProfilesAdmissible, browserProfilesFile, browserProfilesLimitBytes, browserProfilesOf, browserProfilesPath, browserProfilesText, contributorPullSearchUrl, issueHistoryReconciles, maxFullProfilesBytes, profileCounts, profileIndexOf } from "../profiles/shape.vibe"
 export { assertProfiles, assertPublishedProfiles } from "../profiles/validate.vibe"
 export { TangledChange, TangledSize, type MergeSizeName } from "./tangledChange.vibe"
 export { type RepositoryIdentity, repositoryIdentity } from "../profiles/identity.vibe"

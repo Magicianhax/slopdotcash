@@ -1,6 +1,7 @@
-// spec/points/ingestion.md, "A multi-part leaderboard is read as one content-addressed generation"; spec/points/window.md, "Publication needs a verified complete census; a failure keeps the previous window"
+// spec/points/ingestion.md, "A multi-part leaderboard is read as one content-addressed generation"; spec/points/window.md, "Publication needs a verified complete census; a failure keeps the previous window"; spec/operations/release.md, "Normal releases need verified registry and GitHub collections for this environment"
 import { type ZipEntry, zipContent, zipEntries } from "../ingestion/archive.ts"
 import { maxFileBytes, maxPartBytes, maxSnapshotBytes, readParts } from "../client/snapshot/parts.vibe"
+import { maxFullProfilesBytes } from "../profiles/shape.vibe"
 import { atomicWrite, attempt } from "./files.vibe"
 
 export const ledgerEntry = "data/leaderboard.json"
@@ -8,7 +9,7 @@ export const profilesEntry = "data/profiles.json"
 const freshDigestEntry = "data/leaderboard-fresh.sha256"
 const freshDigestBytes = 65
 export const maxCollectedParts = 8
-export const maxCollectedProfilesBytes = 8 * 1024 * 1024
+export const maxCollectedProfilesBytes = maxFullProfilesBytes
 
 const partEntry = /^data\/leaderboard\/[a-f0-9]{64}\.part$/u
 const partPath = /^\/data\/leaderboard\/([a-f0-9]{64})\.part$/u

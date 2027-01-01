@@ -1,15 +1,15 @@
-// spec/points/publication.md, "An admissible candidate preserves every public record in exact order"; spec/points/publication.md, "The published Points name the newest instant their collected work reaches"; spec/points/profiles.md, "A missing issue history is recorded as a coverage gap, never as zero"; spec/backend/accounts.md, "Public reads show only public open members and never publish anything"; spec/frontend/requests.md, "Only the current request may publish its validated result"
+// spec/points/publication.md, "An admissible candidate preserves every public record in exact order"; spec/points/publication.md, "The published Points name the newest instant their collected work reaches"; spec/points/profiles.md, "A missing issue history is recorded as a coverage gap, never as zero"; spec/points/profiles.md, "The browser census keeps every person and omits issue history"; spec/frontend/views.md, "A profile page reads the compact browser census"; spec/backend/accounts.md, "Public reads show only public open members and never publish anything"; spec/frontend/requests.md, "Only the current request may publish its validated result"
 import { type LookedUpMember, type Person, type XProfile, pointsMember, pointsPeople } from "@repo/backend/client"
 import { millisOf } from "@repo/platform/clock"
-import { type ProfileIndex, assembleProjection, collectedThroughOf, maxShardBytes, profileIndexOf, shardCount, shardPath } from "@repo/points/client"
+import { type ProfileIndex, assembleProjection, browserProfilesLimitBytes, browserProfilesPath, collectedThroughOf, maxShardBytes, profileIndexOf, shardCount, shardPath } from "@repo/points/client"
 import { call } from "../platform/api.vibe"
 import { downloadBounded, downloadBoundedBytes, revalidated } from "../platform/bounded.vibe"
 import { Unreadable, resource } from "./resource.vibe"
 
 export const journalIndexPath = "/data/points.json"
 export const journalIndexLimitBytes = 24 * 1024 * 1024
-export const profilesPath = "/data/profiles.json"
-export const profilesLimitBytes = 8 * 1024 * 1024
+export const profilesPath = browserProfilesPath
+export const profilesLimitBytes = browserProfilesLimitBytes
 export const memberLimitBytes = 16_384
 export const peopleLimitBytes = 24 * 1024 * 1024
 export const peoplePageSize = 500

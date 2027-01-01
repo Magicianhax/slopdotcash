@@ -163,7 +163,7 @@ generation time. The [retained-data age
 check](../points/retainedFreshness.md) still refuses data older than
 production serves. The extraction bounds (`data/leaderboard.json` at most
 25 MiB, at most eight `data/leaderboard/<sha256>.part` of at most 8 MiB each,
-`data/profiles.json` at most 8 MiB, each a regular non-empty file named once)
+`data/profiles.json` at most 32 MiB, `data/profiles-browser.json` at most 8 MiB, each a regular non-empty file named once)
 are the shell's. A successful fresh collector can preserve the raw leaderboard
 SHA-256 as one optional 65-byte regular artifact entry,
 `data/leaderboard-fresh.sha256`, for this recovery path. The builder checks

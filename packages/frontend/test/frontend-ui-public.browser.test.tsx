@@ -764,7 +764,7 @@ async function publishPoints(leaderboard: LeaderboardTransport = "whole", reward
   const [primary] = registered;
   if (leader === undefined || primary === undefined) throw new Error("the published Points fixture has no leader or repository");
   const now = new Date().toISOString();
-  await site.serve("/data/profiles.json", 200, {
+  await site.serve("/data/profiles-browser.json", 200, {
     schemaVersion: "1",
     startedAt: now,
     generatedAt: now,
