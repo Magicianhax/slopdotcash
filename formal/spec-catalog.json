@@ -20337,7 +20337,7 @@
     },
     {
       "path": "spec/frontend/views.md",
-      "sha256": "38b355a3987b80fc29fe20a43b9a4450b744efcb89dd6429ff213b0c6c40d8f2",
+      "sha256": "d3b2f1eb1b0dc76c60a300ed63f6f4633155b54c3a45c896fc548bad706749ed",
       "module": "frontend__views",
       "stories": [
         {
@@ -20350,7 +20350,7 @@
         },
         {
           "heading": "Story: Read the sponsor statistics without mistaking them for scores",
-          "line": 374
+          "line": 396
         }
       ],
       "rules": [
@@ -20465,8 +20465,20 @@
           ]
         },
         {
-          "heading": "Story: Read a contributor's profile / A profile login resolves through membership, current actors, directory and journal in that order, and any current source vetoes a stale login",
+          "heading": "Story: Read a contributor's profile / A profile page reads the compact browser census",
           "line": 310,
+          "definitions": [
+            "compactCensusReadable",
+            "lawMissingCompactCensusUnread",
+            "lawOversizedCompactCensusUnread",
+            "presentValues",
+            "bytesValues",
+            "includesIssuesValues"
+          ]
+        },
+        {
+          "heading": "Story: Read a contributor's profile / A profile login resolves through membership, current actors, directory and journal in that order, and any current source vetoes a stale login",
+          "line": 332,
           "definitions": [
             "ProfileSource",
             "MemberRecord",
@@ -20493,7 +20505,7 @@
         },
         {
           "heading": "Story: Read the sponsor statistics without mistaking them for scores / Who-builds counts come only from the committed 2026-09-17 snapshot pinned by its digest",
-          "line": 379,
+          "line": 401,
           "definitions": [
             "whoBuildsDate",
             "whoBuildsSha256",
@@ -20504,7 +20516,7 @@
         },
         {
           "heading": "Story: Read the sponsor statistics without mistaking them for scores / Model outcome statistics aggregate self-reported identities against accepted outcomes and never change a score",
-          "line": 399,
+          "line": 421,
           "definitions": [
             "ModelDeclaration",
             "declarationCounts",
@@ -20515,7 +20527,7 @@
         },
         {
           "heading": "Story: Read the sponsor statistics without mistaking them for scores / Merge rate tables count opened, merged and closed pull requests per model and per client for a chosen month and hide rows below the sample minimum",
-          "line": 428,
+          "line": 450,
           "definitions": [
             "PullOutcome",
             "minOutcomeSample",
@@ -20569,7 +20581,7 @@
         },
         {
           "target": "../points/modelAttribution.md",
-          "line": 411
+          "line": 433
         }
       ]
     },
@@ -23099,7 +23111,7 @@
     },
     {
       "path": "spec/operations/release.md",
-      "sha256": "5a504eddf271186190261973a4a33305de443ac7f013be78fb4ed91abb6bf093",
+      "sha256": "06189322ade03529d52fcf544c58458d5ba82a869bfcd1c142cc1a840b85e496",
       "module": "operations__release",
       "stories": [
         {
@@ -27384,7 +27396,7 @@
     },
     {
       "path": "spec/points/profiles.md",
-      "sha256": "54ed394559f645d05ea35b8d551476a5f799facd1b5f9ee91308e9d9f30cae53",
+      "sha256": "d6c703bd4b8b6814abe687962196f6d4d88e7d5bb450292bb62a629209f7353e",
       "module": "points__profiles",
       "stories": [
         {
@@ -27453,8 +27465,21 @@
           ]
         },
         {
-          "heading": "Story: Publish a profile census that never loses counts / Simulation samples rename, remove and re-add repositories",
+          "heading": "Story: Publish a profile census that never loses counts / The browser census keeps every person and omits issue history",
           "line": 173,
+          "definitions": [
+            "maxBrowserProfilesBytes",
+            "browserProfilesAdmissible",
+            "lawOversizedBrowserCensusRefused",
+            "lawIssueHistoryNeverInBrowserCensus",
+            "lawEmptyBrowserCensusRefused",
+            "bytesValues",
+            "includesIssuesValues"
+          ]
+        },
+        {
+          "heading": "Story: Publish a profile census that never loses counts / Simulation samples rename, remove and re-add repositories",
+          "line": 200,
           "definitions": [
             "targetsValues",
             "tallyValues",
