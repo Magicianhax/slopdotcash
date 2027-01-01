@@ -3,9 +3,19 @@
 Operator decision, 24 December 2026: a contributor the
 [card gate](./cardGate.md) asks for a card may pay a refundable US$5.00
 deposit in a stablecoin instead. Merged work gets all of it back. Rejected work
-loses it seven days after the notice, 75% to the project's own wallet and 25%
-to Slop's fee wallet. The [card service](../cards/charges.md) and its terms are
+loses it seven days after the notice. Slop keeps it and, when the project gets
+part, is to pay it 75% afterwards from its own money. The [card service](../cards/charges.md) and its terms are
 not part of this: the seller of the deposit is Slop Cash.
+
+Operator decision, 26 December 2026: until then the ask named the project's
+wallet and the contract paid the project at once. Every new ask names Slop's fee
+wallet instead. A row asked before keeps its address and settles as it was
+asked. [Paying the projects](../fees/projectPayments.md)
+is switched to record only, and no page names a day for it.
+
+Operator decision, 28 December 2026: on a listed project with the
+[fixed fee](../backend/submissionFeeSettings.md) the deposit may be SLOP worth
+half as much. A repository without a project never reads about SLOP.
 
 Slopbot owns `card_wallets`. In `card_deposits` it writes the row, the address
 the deposit is kept to, whether the project gets part of it, and the two due
@@ -24,13 +34,16 @@ does what it did before.
 
 The row is written in the same batch as an ask in the live mode, never in
 another: the chains hold real money. It names the pull request's item and one
-address for good. That is the project's wallet only when the repository
+address for good, which is always Slop's fee wallet. The row also fixes whether
+the project gets part (`shared`): only when the repository
 [earns](../cards/shares.md) by an answer read now, has a wallet, and this UTC
-month's kept parts and those of deposits now paid come to less than $100.
-Otherwise it is Slop's fee wallet and the project gets nothing. This limit is
+month's kept parts and those of deposits now paid come to less than $100. A
+kept deposit [on hold](../fees/cardDeposits.md) does not count.
+Otherwise the project gets nothing. This limit is
 apart from the one on card shares. The comment offers both choices, says what
-each costs and where a kept deposit goes, part to the project and the rest to
-Slop Cash or all of it to Slop Cash, and links the deposit page. An ask that finds a saved card offers none, and neither does one
+each costs and where a kept deposit goes, to Slop Cash, which plans to pay
+the project part of it once payouts start, or all of it to Slop Cash, and links
+the deposit page. An ask that finds a saved card offers none, and neither does one
 closed over the limit. A pull request asked again after its card was lost is
 offered one. A row is never rewritten, and a pull request whose deposit was once
 paid is not offered another. An ask that was given up before its comment takes
@@ -53,6 +66,50 @@ pure def lawNoWalletSharesNothing(earning: S::Earning, monthCents: int): bool = 
 pure def lawAFullMonthSharesNothing(earning: S::Earning, wallet: bool, monthCents: int): bool =
   monthCents >= S::monthlyShareCents implies not(projectGetsPart(earning, wallet, monthCents))
 pure def lawThePartsAreThreeQuarters(published: int): bool = depositCents == G::rejectionCents and projectPartCents == 375
+```
+
+### A listed project's contributor may pay the deposit in SLOP at half the price
+
+The ask then names an exact amount of SLOP beside the US$5.00: what US$2.50 buys
+at the [rate](../backend/submissionFeeTerms.md) in force, rounded as every SLOP
+fee is. The amount is written in the row with the ask and never changes, so a
+later rate changes nothing for that pull request. It is payable on Robinhood
+Chain, into the same contract, and comes back by the same rules. With no rate in
+force, or while that chain's ledger is not offered, no SLOP is offered. A
+repository without a project is never offered any, also when it was listed before.
+
+A SLOP deposit counts toward the month's limit as a stablecoin one does. The
+project's three quarters are paid in SLOP, and its last quarter is burned.
+
+```quint
+pure def offersSlop(depositOffered: bool, listed: bool, rateInForce: bool, chainOffered: bool): bool =
+  depositOffered and listed and rateInForce and chainOffered
+pure def lawOnlyAListedProjectOffersSlop(depositOffered: bool, rateInForce: bool, chainOffered: bool): bool =
+  not(offersSlop(depositOffered, false, rateInForce, chainOffered))
+pure def lawNoRateOffersNoSlop(depositOffered: bool, listed: bool, chainOffered: bool): bool =
+  not(offersSlop(depositOffered, listed, false, chainOffered))
+pure def lawSlopNeverComesAlone(listed: bool, rateInForce: bool, chainOffered: bool): bool =
+  not(offersSlop(false, listed, rateInForce, chainOffered))
+```
+
+### A project can ask for cards only
+
+Operator decision, 26 December 2026: someone with write access can turn the
+deposit off for their repository, so that its contributors are only asked for a
+card and never read about a stablecoin. It is on unless they turn it off. They
+choose when they turn the gate on or at any time after, by the same request, and
+one that does not name the choice leaves it as it was. Turning the gate off and
+on again keeps it. The choice is read when Slopbot asks, so it applies to new
+asks only: a deposit already offered can still be paid, and one already paid is
+sent back or kept as before.
+
+```quint
+pure def offersNewDeposit(cardsOnly: bool, mode: G::CardMode, published: int, ask: G::AskState, paidOnce: bool): bool =
+  not(cardsOnly) and offersDeposit(mode, published, ask, paidOnce)
+pure def lawCardsOnlyOffersNoDeposit(mode: G::CardMode, published: int, ask: G::AskState, paidOnce: bool): bool =
+  not(offersNewDeposit(true, mode, published, ask, paidOnce))
+pure def lawTheChoiceOnlyTakesAway(mode: G::CardMode, published: int, ask: G::AskState, paidOnce: bool): bool =
+  offersNewDeposit(false, mode, published, ask, paidOnce) == offersDeposit(mode, published, ask, paidOnce)
 ```
 
 ### A paid deposit stands in for a card on its own pull request only
@@ -180,29 +237,76 @@ Setting it needs admin access read from GitHub at that moment and the current
 be written with the capital letters of its checksum, so a mistyped one is
 refused. The zero address, the burn address, Slop's fee wallet, a listed token
 and any of Slop's deposit contracts are refused, because money sent there is
-lost or is Slop's. An admin can clear the wallet at any time. A change applies
-to new asks only. When the repository's owner account changes the wallet is
+lost or is Slop's. US sanctions law stops Slop from paying some people, so
+setting a wallet is refused from a [blocked place](../cards/places.md), and so is
+an address on the [US sanctions list](../fees/cardDeposits.md), looked up once
+nothing else is wrong. When the list gives no answer nothing is stored and the
+admin is asked to try again. An admin can clear the wallet at any time, from
+anywhere. Every
+part is paid to the wallet set when [it is paid](../fees/projectPayments.md), and
+only once that wallet has been set for 7 days, so a change also moves parts that
+are not paid yet. When another admin saves the address that is already set, they
+become the one who set it. That counts as clearing it and setting it again: the
+history gets both lines, and the 7 days start again, because payments then depend
+on another person. The same admin saving it again changes nothing. A deposit whose own ask names a project's wallet keeps that
+address. When the repository's owner account changes the wallet is
 cleared with the opt-in. Each of these changes adds a line to a history that is
 never rewritten: when, who, the old address and the new one. A clearing that
 came with a new owner names nobody. Someone with write access sees the wallet, and what the
-project got from kept deposits this UTC month and in total, counted once the
-chain has shown the payment.
+project's part of kept deposits comes to this UTC month and in total, counted
+once the chain has shown the deposit kept, and each payment already made. The
+wallet stays on the page while a deposit that offers a part still waits, even
+when the project asks for cards only.
 
 ```quint
 pure val standingContract = "0x446604d5c3Cc99c60CCE3d5C4357BC60f5b45993"
-type WalletFacts = { admin: bool, accepted: bool, clearing: bool, checksummed: bool, reserved: bool }
-type WalletStep = RecordWallet | ClearWallet | WalletNotAdmin | WalletTermsNeeded | WalletMistyped | WalletReserved
+type WalletFacts = { admin: bool, accepted: bool, clearing: bool, checksummed: bool, reserved: bool, placeBlocked: bool, listing: F::ListRead }
+type WalletStep = RecordWallet | ClearWallet | WalletNotAdmin | WalletPlaceBlocked | WalletTermsNeeded | WalletMistyped | WalletReserved | WalletBarred | WalletUnread
 pure def walletStep(asked: WalletFacts): WalletStep =
   if (not(asked.admin)) WalletNotAdmin
   else if (asked.clearing) ClearWallet
+  else if (asked.placeBlocked) WalletPlaceBlocked
   else if (not(asked.accepted)) WalletTermsNeeded
   else if (not(asked.checksummed)) WalletMistyped
   else if (asked.reserved) WalletReserved
+  else if (F::screened(asked.listing) == F::ScreenHold) WalletBarred
+  else if (F::screened(asked.listing) == F::ScreenWait) WalletUnread
   else RecordWallet
+pure def savesWallet(sameAddress: bool, sameAdmin: bool): bool = not(sameAddress and sameAdmin)
+pure def lawAnotherAdminCanTakeTheWalletOver(sameAddress: bool): bool = savesWallet(sameAddress, false)
 pure def lawOnlyAnAdminMovesTheWallet(asked: WalletFacts): bool =
   (walletStep(asked) == RecordWallet or walletStep(asked) == ClearWallet) implies asked.admin
 pure def lawAWalletIsNeverSlops(asked: WalletFacts): bool =
   walletStep(asked) == RecordWallet implies (asked.accepted and asked.checksummed and not(asked.reserved))
+pure def lawNoBarredWalletIsRecorded(asked: WalletFacts): bool =
+  walletStep(asked) == RecordWallet implies (not(asked.placeBlocked) and asked.listing == F::ListedNo)
+pure def lawAWalletCanAlwaysBeCleared(asked: WalletFacts): bool =
+  (asked.admin and asked.clearing) implies walletStep(asked) == ClearWallet
+```
+
+### Just before a payment, Slopbot says whether the wallet's owner and admin still stand
+
+The Worker that [pays projects](../fees/projectPayments.md) cannot read GitHub,
+so it asks Slopbot right before it signs. Slopbot reads the repository by its ID
+and the access of the person who set the wallet, live, and stores nothing. They
+stand when the repository still belongs to the owner account its opt-in names and
+that person is an admin there now. Any other owner or access does not stand. When
+GitHub does not answer in full, when Slopbot is no longer installed or when the
+project has no opt-in, the answer is unread, and the payment waits. Only a Worker
+bound to Slopbot can ask.
+
+```quint
+type StandingRead = { ownerRead: bool, sameOwner: bool, accessRead: bool, admin: bool }
+type Standing = Stands | Gone | StandingUnread
+pure def standingOf(standing: StandingRead): Standing =
+  if (not(standing.ownerRead)) StandingUnread
+  else if (not(standing.sameOwner)) Gone
+  else if (not(standing.accessRead)) StandingUnread
+  else if (standing.admin) Stands else Gone
+pure def lawOnlyAnAdminUnderTheSameOwnerStands(standing: StandingRead): bool =
+  standingOf(standing) == Stands iff (standing.ownerRead and standing.sameOwner and standing.accessRead and standing.admin)
+pure val standingValues = tuples(Set(true, false), Set(true, false), Set(true, false), Set(true, false))
+  .map(((ownerSeen, same, accessSeen, isAdmin)) => { ownerRead: ownerSeen, sameOwner: same, accessRead: accessSeen, admin: isAdmin })
 ```
 
 ### Samples cover each deposit, ruling and wallet
@@ -225,7 +329,9 @@ pure val depositValues = rulingValues.map(ruling => { ...depositBase, ruling: ru
     { ...depositBase, ruling: NoRuling, ask: G::Carded }, { ...depositBase, ruling: NoRuling, ask: G::ClosedForCard }, { ...depositBase, ruling: NoRuling, ask: G::NoAsk },
     { ...depositBase, ruling: NoRuling, ask: G::Carded, now: 3492000 }, { ...depositBase, ruling: Ruled({ mark: G::Reopened }), ask: G::Carded, now: 3492000 },
     { ...depositBase, ruling: Ruled({ mark: G::Pending }), now: 3492000 }))
-pure val walletBase: WalletFacts = { admin: true, accepted: true, clearing: false, checksummed: true, reserved: false }
+pure val walletBase: WalletFacts = { admin: true, accepted: true, clearing: false, checksummed: true, reserved: false, placeBlocked: false, listing: F::ListedNo }
 pure val askedValues = Set(walletBase, { ...walletBase, admin: false }, { ...walletBase, admin: false, clearing: true }, { ...walletBase, clearing: true },
-  { ...walletBase, accepted: false }, { ...walletBase, accepted: false, clearing: true }, { ...walletBase, checksummed: false }, { ...walletBase, reserved: true })
+  { ...walletBase, accepted: false }, { ...walletBase, accepted: false, clearing: true }, { ...walletBase, checksummed: false }, { ...walletBase, reserved: true },
+  { ...walletBase, placeBlocked: true }, { ...walletBase, placeBlocked: true, clearing: true }, { ...walletBase, listing: F::ListedYes }, { ...walletBase, listing: F::ListUnread },
+  { ...walletBase, listing: F::ListUnread, clearing: true })
 ```

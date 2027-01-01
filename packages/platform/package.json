@@ -71,6 +71,10 @@
       "types": "./.vibe/declarations/src/browser.d.vibe.ts",
       "default": "./src/browser.vibe"
     },
+    "./place": {
+      "types": "./.vibe/declarations/src/place.d.vibe.ts",
+      "default": "./src/place.vibe"
+    },
     "./binding": {
       "types": "./.vibe/declarations/src/binding.d.vibe.ts",
       "default": "./src/binding.vibe"
@@ -125,6 +129,7 @@
     "./testing/area": "./src/testing/area.ts",
     "./testing/internet": "./src/testing/internet.ts",
     "./testing/mail": "./src/testing/mail.ts",
+    "./testing/treasuryList": "./src/testing/treasuryList.ts",
     "./testing/cloudflare": "./src/testing/cloudflare.ts",
     "./testing/clock": "./src/testing/clock.ts",
     "./testing/git": {

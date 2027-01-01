@@ -1,4 +1,4 @@
-// spec/frontend/feePages.md, "The card gate's deposit is exactly US$5 in a chain's stablecoin, kept to the address its ask fixed"; spec/frontend/feePages.md, "Nothing is offered while the deposit is switched off, and a recorded deposit is still shown"
+// spec/frontend/feePages.md, "The card gate's deposit is exactly US$5 in a chain's stablecoin, or the SLOP its ask fixed, kept to the address its ask fixed"; spec/frontend/feePages.md, "Nothing is offered while the deposit is switched off, and a recorded deposit is still shown"
 import { Alert, Button, ExternalLink, PageHeader, Skeleton } from "@repo/ui";
 import { Wallet } from "lucide-react";
 import { useState } from "react";
@@ -7,6 +7,7 @@ import { PageShell } from "../../app/PageShell.tsx";
 import { networkLabel } from "../../kernels/assetText.ts";
 import { amountText, wayKey } from "../../wallets/fee/feeCalls.ts";
 import { depositTerms } from "../cards/deposits.ts";
+import { blockedPlace } from "../cards/terms.ts";
 import { type FeeSetupLayer, type PullAddress, openCardDeposit, publishedCardSetup } from "./cardDeposit.vibe";
 import { PaidRecord, PayForm, RecordState } from "./PayForm.tsx";
 import type { FeePay, ShownRecord } from "./payFlow.vibe";
@@ -20,6 +21,7 @@ const { noticeDays, page, price, projectPart, reclaimDays, slopPart, undecidedDa
 
 function Due({ record }: { record: ShownRecord }) {
   const contracts = [...new Set(record.due.map((way) => way.contract))];
+  const slop = record.due.some((way) => way.kind === "slop");
   return (
     <>
       <section aria-label="Deposit due" className={section}>
@@ -41,10 +43,18 @@ function Due({ record }: { record: ShownRecord }) {
           <li>If a maintainer rejects it, Slopbot comments first and keeps the deposit no sooner than {noticeDays} days later. They can waive it before then. After that it is final.</li>
           <li>A tool that closes pull requests with a maintainer&apos;s own account counts as that maintainer.</li>
           <li>
-            {record.shared
+            {record.namesProject
               ? `If it's kept, the project gets ${projectPart} and Slop Cash gets ${slopPart}.`
+              : record.shared
+              ? `If it's kept, Slop Cash keeps it and plans to pay the project ${projectPart} of it from its own money. Payouts to projects have not started yet.`
               : "If it's kept, Slop Cash keeps all of it. The project gets nothing."}
           </li>
+          {slop ? (
+            <li>
+              Paying in SLOP costs half as much. The amount was set at the published rate when Slopbot asked, and it does not change. If it&apos;s merged, the same amount of SLOP comes back. If it&apos;s kept, a quarter is to be burned
+              {record.shared ? " and Slop Cash plans to pay the project the other three quarters in SLOP" : ""}.
+            </li>
+          ) : null}
           <li>Just paid in another tab or on another device? Wait 10 minutes before you pay again. A second deposit is sent back, but you pay its network fee.</li>
           <li>You pay the network fee. Your wallet address and the payment are public on the chain.</li>
           <li>If nothing settles the deposit, you can take it back from the contract yourself after {reclaimDays} days.</li>
@@ -93,7 +103,8 @@ function Opened({ runtime, pay, named, number }: { runtime: FeeRuntime; pay: Fee
         <>
           <PaidRecord record={record} held="The deposit is held until this pull request is decided." />
           {due.length > 0 ? <Due record={record} /> : null}
-          {state.switchedOn && due.length === 0 && record.paid === null ? (
+          {state.switchedOn && record.blocked && record.paid === null ? <Alert variant="info">{blockedPlace}</Alert> : null}
+          {state.switchedOn && !record.blocked && due.length === 0 && record.paid === null ? (
             <p>There is nothing to pay here now. The pull request may be closed or decided, or Slopbot&apos;s request may be more than {undecidedDays} days old.</p>
           ) : null}
           {paying ? (

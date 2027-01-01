@@ -28,9 +28,11 @@ export interface WalletSigner {
 
 export error SignedOut
 export error AccountChanged { message: string }
-export error RegistrationFailed { message: string }
+export error RegistrationFailed { message: string; reason?: string }
 
 export type RegistrationError = SignedOut | AccountChanged | RegistrationFailed | WalletError
+
+export const publicIdentityNotice = "Your GitHub identity and this address become public and permanent."
 
 export const accountChangedMessage = "Your account changed. Reload your payouts before continuing."
 
@@ -55,6 +57,7 @@ const options = (actorId: string): CallOptions => ({ limitBytes: paymentsLimitBy
 function refusedBy(failure: CallFailure): SignedOut | AccountChanged | RegistrationFailed {
   if (failure._tag === "ActorChanged") return new AccountChanged({ message: accountChangedMessage })
   if (failure._tag === "Refused" && failure.status === 401) return new SignedOut()
+  if (failure._tag === "Refused" && failure.status === 451) return new RegistrationFailed({ message: failure.message })
   if (failure._tag === "Refused" && failure.status === 409) return new RegistrationFailed({ message: "Your wallet changed. Refresh and confirm the current address." })
   return new RegistrationFailed({ message: "Payments could not load. Retry." })
 }
@@ -97,8 +100,9 @@ export effect function registerChain(chain: Chain, signer: WalletSigner, actorId
   return confirmed catch effect (error) => {
     if (error._tag === "SignedOut" || error._tag === "AccountChanged" || claim.claimId === previous?.claimId) throw error
     const reason = messageOf(error, "Wallet confirmation failed.")
-    if (attempted) throw new RegistrationFailed({ message: `${reason} Saved, not confirmed. Check status, then retry.` })
+    if (attempted) throw new RegistrationFailed({ reason, message: `${reason} Saved, not confirmed. Check status, then retry.` })
     throw new RegistrationFailed({
+      reason,
       message: previous?.authorized === true
         ? `${reason} Not confirmed. Old address still active. Reconnect to confirm.`
         : `${reason} Saved, not confirmed. Reconnect to confirm.`,

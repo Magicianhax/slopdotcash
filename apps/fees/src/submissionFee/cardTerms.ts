@@ -1,14 +1,16 @@
 // spec/fees/cardDeposits.md, "The split ledgers are published constants, and a ledger with no contract does nothing"; spec/fees/cardDeposits.md, "A deposit pays its row only as exactly the asked stablecoin, to the row's address, first"; spec/fees/cardDeposits.md, "A deposit is sent only as its row decided, and a kept one proves both parts"; spec/fees/cardDeposits.md, "Only Slop's part of a kept deposit is fee income, once"
-import { tokenKind } from "../../gen/backend__submissionFeeTerms.ts";
+import { slopDecimals, stableDecimals, tokenKind } from "../../gen/backend__submissionFeeTerms.ts";
 import {
   type CardLedger,
   type CardRefusal,
+  type CardShare,
   cardDepositBps,
   cardDepositMinor,
   cardDepositVerdict,
   cardLedgerPublished,
   cardLedgers,
   cardResolveAction,
+  cardWhollySlops,
 } from "../../gen/fees__cardDeposits.ts";
 import type { DepositState, ItemOutcome, PaidBy } from "../../gen/fees__submissionFeeDeposits.ts";
 import type { SplitTerms } from "./abi.ts";
@@ -23,6 +25,7 @@ export interface CardPaidRow {
   readonly paidNetwork: string | null;
   readonly paidDepositId: number | null;
   readonly outcome: "refund_due" | "kept_due" | "refunded" | "kept" | null;
+  readonly slopMicro: number | null;
 }
 
 export interface Paid {
@@ -75,12 +78,23 @@ function kindOf(card: CardLedger, deposit: { readonly token: string }) {
 }
 
 /** @throws {never} */
+export function cardSlopAmount(slopMicro: number | null): string | null {
+  return slopMicro === null ? null : `${slopMicro}${"0".repeat(slopDecimals - stableDecimals)}`;
+}
+
+/** @throws {never} */
+export function keptSlop(card: CardLedger | undefined, token: string): boolean {
+  return card !== undefined && tokenKind(card.chain, token.toLowerCase()) === "SlopToken";
+}
+
+/** @throws {never} */
 export function cardDepositRefusal(card: CardLedger, deposit: DepositRow, row: CardPaidRow | null): string | null {
   const verdict = cardDepositVerdict({
     kind: kindOf(card, deposit),
+    slopAsked: row !== null && row.slopMicro !== null,
     rowKnown: row !== null,
     keptToMatches: row !== null && sameAddress(deposit.keptTo, row.keptTo),
-    amountExact: deposit.amount === cardDepositAmount,
+    amountExact: deposit.amount === (kindOf(card, deposit) === "SlopToken" ? cardSlopAmount(row?.slopMicro ?? null) : cardDepositAmount),
     paidBy: paidByOf(deposit, row),
     decided: row !== null && row.outcome !== null,
   });
@@ -113,9 +127,15 @@ export function keptPayouts(card: CardLedger | undefined, keptTo: string, amount
 }
 
 /** @throws {never} */
-export function keptByWallet(card: CardLedger | undefined, keptTo: string, amount: string): Paid {
-  const payouts = keptPayouts(card, keptTo, amount);
-  return payouts[payouts.length - 1] ?? { recipient: keptTo, amount };
+export function shareOf(told: number | null): CardShare {
+  return told === 0 ? "ShareNotTold" : told === 1 ? "ShareTold" : "ShareUnread";
+}
+
+/** @throws {never} */
+export function keptByWallet(card: CardLedger | undefined, keptTo: string, amount: string, share: CardShare): Paid {
+  if (card === undefined || !wholeAmount.test(amount) || cardWhollySlops(sameAddress(keptTo, card.feeWallet), share)) return { recipient: keptTo, amount };
+  const whole = BigInt(amount);
+  return { recipient: card.feeWallet.toLowerCase(), amount: String(whole - (whole * BigInt(cardDepositBps)) / basis) };
 }
 
 /** @throws {never} */

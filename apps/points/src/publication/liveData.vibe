@@ -1,4 +1,4 @@
-// spec/points/retainedFreshness.md, "Story: Collected data goes live without a code release"; spec/points/retainedFreshness.md, "The site serves each data file from the live generation, and otherwise from its own release"; spec/points/retainedFreshness.md, "A generation goes live only from the operator key, complete, and not older than the live data"
+// spec/points/retainedFreshness.md, "Story: Collected data goes live without a code release"; spec/points/retainedFreshness.md, "The site serves each data file from the live generation, and otherwise from its own release"; spec/points/retainedFreshness.md, "A generation goes live only from the operator key, complete, and not older than the live data"; spec/points/profiles.md, "The browser census keeps every person and omits issue history"
 import type { R2Bucket, R2Object } from "@repo/platform/bindings"
 import { partsDirectory } from "../client/snapshot/parts.vibe"
 import * as Hex from "effect/encoding/Hex"
@@ -140,7 +140,8 @@ effect function storeFile() {
 effect function complete(binding: R2Bucket, manifest: DataGeneration) {
   const paths = new Set(manifest.files.map((file) => file.path))
   if (manifest.format !== dataFormat || paths.size !== manifest.files.length || manifest.files.length === 0) return false
-  if (!paths.has("/data/leaderboard.json") || !paths.has("/data/profiles.json")) return false
+  if (!paths.has("/data/leaderboard.json") || !paths.has("/data/profiles.json") || !paths.has("/data/profiles-browser.json")) return false
+
   const store = bucket(binding)
   for (const file of manifest.files) {
     if (!isDataPath(file.path) || !digestPattern.test(file.sha256) || !Number.isSafeInteger(file.size) || file.size < 0) return false

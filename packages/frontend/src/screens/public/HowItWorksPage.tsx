@@ -1,5 +1,6 @@
 // spec/points/scoringPolicy.md, "A scored source records its provenance and keeps the 10-Point minimum"; spec/frontend/projections.md, "Payment states keep award, funding and settlement apart"; spec/frontend/vaultLocks.md, "A lock covers its count of months from the vault's current month, and an unreserved month is releasable from 00:00 UTC on the 4th of the second month after it"; spec/settlement/maintainerShare.md, "The share is a floor of the monthly amount and is split by decisions with ties to the lower account"; spec/backend/submissionFeeTerms.md, "The submission fee terms are published constants that change only by a reviewed change"; spec/security/reportDeposit.md, "A paid deposit is sent back on a first response and kept only after a keeping close stood seven days"; spec/settlement/money.md, "Each fee rate is named once"; spec/fees/buybackPool.md, "Half of all acquired SLOP is burned, the fee wallet holds the rest, and a failed burn retries the same share"; spec/settlement/prizePots.md, "A pot pays in the network's stablecoin or a reviewed project token"; spec/security/terms.md, "Paid terms carry their split, funding policy, eligibility class and asset"
-import { defaultMinor, keepFeeLabel, keptAfterClosedDays, refundUndecidedDays, stableDecimals } from "@repo/backend/client";
+import { defaultMinor, flatFeeSwitchedOn, keepFeeLabel, keptAfterClosedDays, refundUndecidedDays, stableDecimals } from "@repo/backend/client";
+import { depositTerms } from "../cards/deposits.ts";
 import { REPORT_DEPOSIT_KEPT_AFTER_CLOSED_DAYS, REPORT_DEPOSIT_REFUND_SILENT_DAYS, REPORT_DEPOSIT_SWITCHED_ON, REPORT_DEPOSIT_USD_MINOR } from "@repo/security/client";
 import { formatBaseUnits } from "@repo/settlement/kernels/amounts";
 import { cn, ExternalLink, PageHeader, shell } from "@repo/ui";
@@ -14,6 +15,7 @@ import {
   STANDING_DEPOSIT_SWITCHED_ON,
   STANDING_DEPOSIT_WITHDRAW_WAIT_DAYS,
 } from "../../flows/account/standingDeposit.vibe";
+import { cardTerms, maintainerTerms } from "../cards/terms.ts";
 import { solanaPrizesOpen } from "../prizes/gate.ts";
 import { Milestones, PaymentLifecycle, payoutTimeline } from "./PaymentLifecycle.tsx";
 import { ContributionPointTiers, PenaltyPointTable, pointsNotice } from "./PointsRules.tsx";
@@ -83,7 +85,7 @@ const contributorSteps: ReadonlyArray<PathStep> = [
     title: "1. Choose work",
     body: (
       <>
-        <a className={link} href="/">
+        <a className={link} href="/?audience=contributor">
           Use the contributor skill
         </a>{" "}
         to find unblocked work.
@@ -101,7 +103,7 @@ const maintainerSteps: ReadonlyArray<PathStep> = [
     title: "1. Add or resume",
     body: (
       <>
-        <a className={link} href="/?audience=maintainer">
+        <a className={link} href="/">
           Use the maintainer skill
         </a>
         .
@@ -187,13 +189,53 @@ function ProgramAnswers() {
   );
 }
 
+function SlopbotPath() {
+  return (
+    <section aria-labelledby="slopbot-path" className={panel}>
+      <h2 id="slopbot-path" className={cn(panelTitle, "mt-0")}>
+        Turn your pull requests into money
+      </h2>
+      <p className="max-w-[65ch] leading-prose text-muted-foreground">
+        Slopbot is free for public GitHub repos. New contributors put {cardTerms.amount} behind their pull request. Merge it and it costs them nothing. Reject it and your project gets {maintainerTerms.percent}% after card fees.{" "}
+        <a className={link} href="/slopbot">
+          Add Slopbot to your repo
+        </a>
+      </p>
+    </section>
+  );
+}
+
+function PullRequestFee() {
+  if (flatFeeSwitchedOn) return (
+    <p>
+      Only on a project whose owner turned the fee on. There, Slopbot comments once on your pull request, and it waits for review until you save a card or pay a refundable {depositTerms.price} deposit in USDC on Base or USDG on Robinhood Chain. In SLOP it costs half as much. If your work is merged, you pay nothing and a deposit comes back. If a maintainer rejects it, you pay {depositTerms.price}; Slop Cash plans to pay the project {depositTerms.percent}% of it when it turned its share on. The owner picks who is asked: new contributors, or everyone outside the team. A pull request still waiting 24 hours after Slopbot asks is closed, unless it answers an issue labelled {wantedLabelName}. One of those that is not merged costs nothing unless a maintainer adds {keepFeeLabel}. The fee does not buy a merge. Pay only through the page linked in Slopbot&apos;s own comment. A few projects still ask an older refundable fee, and Slopbot&apos;s comment there says how that one works.
+    </p>
+  );
+  return (
+    <p>
+      Only on a project whose owner turned on the refundable submission fee. There, Slopbot comments once on a pull request from an outside contributor with a link to its pay page on slop.cash, and holds its review until the fee is recorded. The fee is {submissionFee} USDC on Base or Solana, or {submissionFee} USDG on Robinhood Chain, unless the owner set another amount, or the same fee in SLOP on Robinhood Chain at half the price. It is a deposit: a merge sends it back, and so do {refundUndecidedDays} days without a maintainer decision. A pull request closed without a merge for {keptAfterClosedDays} days keeps it: a stablecoin fee goes to Slop and a SLOP fee is burned. A pull request for an issue labelled {wantedLabelName} is the exception: it is sent back unless a maintainer marks it with {keepFeeLabel}. A pull request still unpaid 1 hour after Slopbot asks is closed, unless it answers an issue labelled {wantedLabelName}, and a maintainer can reopen it; reviews on one closed unpaid earn no Points. The fee does not buy a merge. Pay only through the page linked in Slopbot&apos;s own comment.
+    </p>
+  );
+}
+
+function PrivateReportsAnswer() {
+  return (
+    <Answer question="Can I get private security reports without listing my project?">
+      <p>
+        Yes. Turn them on for a public GitHub repo at <a className={link} href="/slopbot/setup?for=reports">Slopbot setup</a>. You need admin access. It is free, offers no reward, and takes at most five new reports a day. To offer rewards, list the project. <a className={link} href="/secure-your-repo">How it works</a>.
+      </p>
+    </Answer>
+  );
+}
+
 export function HowItWorksPage() {
   return (
     <main className={cn(shell, "flex-1 pt-12 pb-16 max-md:pt-8 max-md:pb-12")}>
       <PageHeader title="How Slop works" icon={<BookOpen />} className="mb-8 max-md:mb-6" />
       <div className="mb-8 grid gap-7">
+        <SlopbotPath />
+        <Path id="maintainer-path" title="For maintainers listing a project" steps={maintainerSteps} />
         <Path id="contributor-path" title="For contributors" steps={contributorSteps} />
-        <Path id="maintainer-path" title="For maintainers" steps={maintainerSteps} />
       </div>
       <div className="flex flex-col gap-6">
         <Explained id="points" title="Points" aside={<ContributionPointTiers />}>
@@ -310,11 +352,8 @@ export function HowItWorksPage() {
                 Yes, when a project sets a maintainer share. The owner can set aside up to {maxShareBasisPoints / 100}% of the monthly amount for the people who merge or close pull requests from outside contributors. It is split by how many each decided, and a close counts the same as a merge. Owners set it on the project&apos;s manage page, and a change starts with the next UTC month. In a month with no such decision, the whole amount stays with contributors.
               </p>
             </Answer>
-            <Answer question="Is there a fee to open a pull request?">
-              <p>
-                Only on a project whose owner turned on the refundable submission fee. There, Slopbot comments once on a pull request from an outside contributor with a link to its pay page on slop.cash, and holds its review until the fee is recorded. The fee is {submissionFee} USDC on Base or Solana, or {submissionFee} USDG on Robinhood Chain, unless the owner set another amount, or the same fee in SLOP on Robinhood Chain at half the price. It is a deposit: a merge sends it back, and so do {refundUndecidedDays} days without a maintainer decision. A pull request closed without a merge for {keptAfterClosedDays} days keeps it: a stablecoin fee goes to Slop and a SLOP fee is burned. A pull request for an issue labelled {wantedLabelName} is the exception: it is sent back unless a maintainer marks it with {keepFeeLabel}. A pull request still unpaid 1 hour after Slopbot asks is closed, unless it answers an issue labelled {wantedLabelName}, and a maintainer can reopen it; reviews on one closed unpaid earn no Points. The fee does not buy a merge. Pay only through the page linked in Slopbot&apos;s own comment.
-              </p>
-            </Answer>
+            <Answer question="Is there a fee to open a pull request?"><PullRequestFee /></Answer>
+            <PrivateReportsAnswer />
             <Answer question="Is there a deposit to file a security report?">
               <p>
                 {depositAsked} The report is stored at once and screened once the deposit is recorded; your Inbox shows the exact amount and links its pay page. The deposit is kept only if the report is closed as spam, as a duplicate or as out of scope and that close stands for {REPORT_DEPOSIT_KEPT_AFTER_CLOSED_DAYS} days with no open appeal: it is then sent to the burn address, so neither Slop nor the project receives it. It is sent back to the wallet that paid when the report gets its first response that is not one of those closes, or after {REPORT_DEPOSIT_REFUND_SILENT_DAYS} days with no response, or when the owner turns the deposit off. A report is never closed or deleted for an unpaid deposit. The deposit is public on chain and shows the wallet that paid, not the project or the report. Pay only through the page linked in your Inbox.
@@ -342,15 +381,26 @@ export function HowItWorksPage() {
                 . Until both are done a funded award stays reserved; it never lapses for a missing wallet.
               </p>
             </Answer>
+            <Answer id="sanctions" question="Is there anyone who can't be paid?">
+              <p>
+                Yes. US sanctions law stops us from paying people in Cuba, Iran, North Korea, Syria, or the Crimea, Sevastopol, Donetsk or Luhansk regions of Ukraine, and anyone on a US sanctions list. This covers every pool, prize and security award on Slop Cash, whichever network or currency it pays in, and payout wallets cannot be set up from those places. If you think it may apply to you, email{" "}
+                <a className={link} href="mailto:hello@slop.cash">
+                  hello@slop.cash
+                </a>{" "}
+                before you start work.
+              </p>
+            </Answer>
             <Answer id="fund-your-project" question="How do I fund my project?">
-              <p>On your project&apos;s manage page, under Project vault:</p>
+              <p>Open your project&apos;s Settings and press Set up a paid pool. Once the vault exists, press Fund pool in Settings. Only an admin of the repository on GitHub, or the account the project is listed under, can set up the vault. One page takes you through it and shows the next step each time you come back:</p>
               <ol className="mt-3 list-decimal space-y-2 pl-5">
-                <li>Connect the wallet that will own the vault and create it. On Solana that wallet needs about 0.01 SOL for the network fee; on Base, Ethereum or Robinhood Chain, a little ETH.</li>
-                <li>Deposit with Review deposit in the Fund or withdraw box. Tokens sent straight to the vault address are not counted.</li>
-                <li>Leave auto-pay as you chose it when you created the vault. The Check or change button beside it only changes it; there is nothing to save.</li>
+                <li>Save the monthly amount. The page names the first month it applies to.</li>
+                <li>Connect and confirm the wallet that will own the vault. Your GitHub identity and that address become public and permanent.</li>
+                <li>Create the vault. Your wallet pays a one-time network fee: have about 0.01 SOL on Solana, or about $1 of ETH on Base or Robinhood Chain. Contributors are paid automatically each month unless you switch that off.</li>
+                <li>Deposit. The page fills in the amount and says by when it has to arrive. Money sent straight to the vault&apos;s address does not count.</li>
+                <li>Some vaults have month locks. There, a month counts only once you lock it, and the page lets you lock it when it begins. If you deposit for a coming month, come back when that month begins to lock it.</li>
               </ol>
               <p className="mt-3">
-                &ldquo;Pending&rdquo; under Project vault means the vault exists and its balance has not been read yet. &ldquo;Awaiting verification&rdquo; means a transaction was sent: do not send it again. Most clear within 20 minutes, sooner on Solana, and you can leave the page meanwhile. Reloading the page disconnects your wallet; connect it again to check a waiting transaction.
+                Somebody else is paying? Once your project is active, you can copy a sponsor link on the deposit step. They need no Slop account, and depositors have no refund right. After you send a transaction, do not send it again: the page keeps checking it, and you can close it meanwhile. Reloading disconnects your wallet; connect it again to go on. To withdraw money or change automatic payment later, use Settings.
               </p>
             </Answer>
             <Answer question="What does projected mean? Is the pool funded?">
@@ -392,7 +442,7 @@ export function HowItWorksPage() {
             </Answer>
             <Answer question="Is there a referral program?">
               <p>
-                Yes. You can refer a project today: sign in on slop.cash once, then send its maintainer <code className="font-mono">slop.cash/r/</code> followed by your GitHub login. The referral is recorded when the project lists. A referrer receives SLOP only after a project they brought in has paid its contributors.{" "}
+                Yes. You get $10 for each repo that adds Slopbot through your link, for the first 50 repos. <a className={link} href="/referral">Get your link</a>. You can refer a project today too: sign in on slop.cash once, then send its maintainer <code className="font-mono">slop.cash/r/</code> followed by your GitHub login. The referral is recorded when the project lists. A referrer receives SLOP only after a project they brought in has paid its contributors.{" "}
                 <a className={link} href="/referrals">
                   Referral terms
                 </a>

@@ -43,6 +43,7 @@ const headings: Record<Exclude<RouteKind, "Unknown" | "Home">, (route: Route) =>
   Prizes: () => "Prizes",
   Prize: () => "Prize",
   PrizeNew: () => "Start a prize",
+  FundProject: () => "Fund this pool",
 };
 
 const page = cn(shell, "flex-1 py-8");
@@ -90,7 +91,12 @@ export function App({ runtime, hostname, content, account, registry, prize }: Ap
         : head === undefined && registry ? registry((boot) => <Head head={documentHead(route, boot)} />) : <Head head={head} titled={extraHead?.titledByPage !== true} />}
       <SiteHeader
         brand={<a href="/" aria-label="Slop home" className={cn(focusRing, "flex rounded-sm")}><Logo size="header" wordmark label={domainOf(hostname)} /></a>}
-        nav={<Button asChild variant="outline" size="sm" className="max-md:h-11"><a href="/how-it-works" aria-label="How it works">How It Works</a></Button>}
+        nav={(
+          <>
+            <Button asChild variant="outline" size="sm" className="max-md:h-11"><a href="/slopbot">Slopbot</a></Button>
+            <Button asChild variant="outline" size="sm" className="max-sm:hidden max-md:h-11"><a href="/how-it-works" aria-label="How it works">How It Works</a></Button>
+          </>
+        )}
         account={account ?? <Button asChild variant="inverse" size="sm" className="max-md:h-11"><a href="/login">Log in</a></Button>}
       />
       <div id="main" className="flex flex-1 flex-col">
@@ -101,9 +107,11 @@ export function App({ runtime, hostname, content, account, registry, prize }: Ap
         )}
       </div>
       <SiteFooter compact={!home} brand={<Logo variant="inverse" size={home ? "xl" : "lg"} />}>
+        <a href="/how-it-works">How it works</a>
         <a href="/blog">Blog</a>
         <ExternalLink href="https://slop.cash/go/slop-cash/sloperator">Sloperator</ExternalLink>
         <ExternalLink href="https://slop.cash/go/slop-cash/slop-tech">Slop Tech</ExternalLink>
+        <ExternalLink href="https://slop.cash/go/slop-cash/vibestack">Vibestack</ExternalLink>
         <ExternalLink href={SOURCE_REPOSITORY}>GitHub</ExternalLink>
         <ExternalLink href="https://x.com/SlopCash">X</ExternalLink>
         <ExternalLink href="https://www.linkedin.com/company/slop-cash">LinkedIn</ExternalLink>

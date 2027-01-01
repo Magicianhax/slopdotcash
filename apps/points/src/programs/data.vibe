@@ -1,8 +1,8 @@
-// spec/points/retainedFreshness.md, "Story: Collected data goes live without a code release"; spec/points/retainedFreshness.md, "A generation goes live only from the operator key, complete, and not older than the live data"; spec/points/retainedFreshness.md, "A data-only main run publishes a trusted collection's data without deploying code"
+// spec/points/retainedFreshness.md, "Story: Collected data goes live without a code release"; spec/points/retainedFreshness.md, "A generation goes live only from the operator key, complete, and not older than the live data"; spec/points/retainedFreshness.md, "A data-only main run publishes a trusted collection's data without deploying code"; spec/points/profiles.md, "The browser census keeps every person and omits issue history"
 import { servedMismatches } from "@repo/operations/served"
 import { sha256Hex } from "@repo/platform/crypto"
 import { retainedCurrent } from "../../gen/points__retainedFreshness.effect.vibe"
-import { profileIndexOf } from "../profiles/shape.vibe"
+import { browserProfilesAdmissible, browserProfilesFile, browserProfilesLimitBytes, browserProfilesOf, browserProfilesPath, browserProfilesText, profileIndexOf } from "../profiles/shape.vibe"
 import { DataGeneration, absentDataGeneration, dataFormat, dataGenerationTag, generationTime, isDataPath, maxDataFileBytes, maxManifestBytes } from "../publication/liveDataFormat.vibe"
 import { readProjection } from "../publication/projections.vibe"
 import { verifyRetainedProduction } from "../recovery/published.vibe"
@@ -48,6 +48,7 @@ effect function generationOf(directory: string) {
     if (info.type !== "File") continue
     const path = `/data/${name.split(files.sep).join("/")}`
     if (!isDataPath(path)) throw refused(`${path} is not a publishable data path`)
+    if (path === browserProfilesPath || name === browserProfilesFile) continue
     const bytes = try attempt(fs.readFile(full), full, "A public data file is unreadable")
     if (bytes.length > maxDataFileBytes) throw refused(`${path} exceeds ${maxDataFileBytes} bytes`)
     listed.push({ path, size: bytes.length, sha256: try sha256Hex(bytes), bytes })
@@ -57,6 +58,14 @@ effect function generationOf(directory: string) {
   if (typeof leaderboardGeneratedAt !== "string") throw refused("leaderboard.json has no generation time")
   const profilesPath = files.join(root, "profiles.json")
   const profiles = try profileIndexOf(try jsonOf(try attempt(fs.readFile(profilesPath), profilesPath, "profiles.json is unreadable"), "profiles.json"))
+  const compact = browserProfilesOf(profiles)
+  const compactText = browserProfilesText(profiles)
+  const compactBytes = new TextEncoder().encode(compactText)
+  if (!browserProfilesAdmissible(compactBytes.length, compact.issues !== undefined)) {
+    throw refused(`${browserProfilesPath} exceeds ${browserProfilesLimitBytes} bytes`)
+  }
+  listed.push({ path: browserProfilesPath, size: compactBytes.length, sha256: try sha256Hex(compactBytes), bytes: compactBytes })
+  listed.sort((left, right) => left.path.localeCompare(right.path))
   return {
     files: listed,
     manifest: {

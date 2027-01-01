@@ -8,7 +8,7 @@ import { current, opened, routes } from "../src/routes.vibe"
 import { documentHead } from "../src/head.ts"
 import { blogReadsOf, documents, type BlogReads } from "../src/worker/document.vibe"
 import pagesWorker, { type PagesEnv } from "../src/worker/pages.vibe"
-import { pageRequest, postings, publicFile, redirectOf, shellAssets, shellSource, stubCaches, xmlOf } from "./support/served.ts"
+import { dynamicRedirects, pageRequest, postings, publicFile, redirectOf, shellAssets, shellSource, stubCaches, xmlOf } from "./support/served.ts"
 
 effect function load(path: string, search: string, hash: string) {
   provide routes {
@@ -98,20 +98,36 @@ it.effect('Open a page by its address (spec/app/index.md, "Story: Open a page by
   const prize = try load("/prizes/pz_1", "", "")
   const prizeTerms = try load("/prize-pots", "", "")
   const prizeTooDeep = try load("/prizes/pz_1/x", "", "")
+  const fundPool = try load("/projects/slop/fund/", "", "")
   try Effect.try(() => assert.deepStrictEqual(
     [profile.route, fromX.route.kind, undecodable.route.kind, wallet.route.kind, securitySettings.route, otherSection.route.kind, fee.route, deposit.route, reportWithoutCase.route.kind, feeWithoutNumber.route.kind,
-      prizes.route.kind, prizeNew.route.kind, prize.route, prizeTerms.route.kind, prizeTooDeep.route.kind],
+      prizes.route.kind, prizeNew.route.kind, prize.route, prizeTerms.route.kind, prizeTooDeep.route.kind, fundPool.route],
     [{ ...bare, kind: "Profile", login: "a/b c" }, "Account", "Unknown", "Account",
       { ...bare, kind: "SecurityProgram", projectId: "slop" }, "ManageProject",
       { ...bare, kind: "Fee", owner: "octocat", repo: "slop", number: "7" },
       { ...bare, kind: "FeeReport", caseId: "sc_abcdefgh" }, "Unknown", "Unknown",
-      "Prizes", "PrizeNew", { ...bare, kind: "Prize", prizeId: "pz_1" }, "Unknown", "Unknown"],
+      "Prizes", "PrizeNew", { ...bare, kind: "Prize", prizeId: "pz_1" }, "Unknown", "Unknown", { ...bare, kind: "FundProject", projectId: "slop" }],
   ))
   // spec/app/index.md, "The record, receipts, earnings board, deposit, seasons, proving ground, sponsor programmes, recruiting and terms addresses are unknown to the shell"
   try Effect.try(() => assert.deepStrictEqual(
     ["/prize-pots", "/prize-pots/", "/sloperator", "/sloperator/", "/slop-tech", "/slop-tech/", "/vibestack", "/vibestack/"].map(redirectOf),
     ["/prizes 301", "/prizes 301", "https://app.slop.cash/ 301", "https://app.slop.cash/ 301",
       "https://slop.tech/ 302", "https://slop.tech/ 302", "https://vibestack.fun/ 302", "https://vibestack.fun/ 302"],
+  ))
+  // spec/app/index.md, "The record, receipts, earnings board, deposit, seasons, proving ground, sponsor programmes, recruiting and terms addresses are unknown to the shell"
+  const shellPages = ["admin", "account", "points", "requested", "record", "receipts", "earnings-board", "recruiting", "checks", "deposit", "seasons", "referrals", "buyback", "october-allocation", "sponsored-pools", "privacy", "secure-your-repo", "learn", "slopbot", "prizes", "prizes/new", "proving-ground", "sponsor-programmes", "earnings", "inbox", "vetting-evidence", "security", "wallet", "projects/new"]
+  try Effect.try(() => assert.isAtMost(dynamicRedirects(), 90))
+  try Effect.try(() => assert.deepStrictEqual(shellPages.flatMap((page) => [`/${page}`, `/${page}/`]).filter((path) => redirectOf(path) !== "/ 200"), []))
+  try Effect.try(() => assert.deepStrictEqual(
+    ["/x-sec", "/x-sec/", "/projects", "/projects/", "/projects/slop/fund", "/projects/slop/fund/"].map(redirectOf),
+    ["/secure-your-repo?src=x-sec 302", "/secure-your-repo?src=x-sec 302", "/#projects 301", "/#projects 301", "/ 200", "/ 200"],
+  ))
+  // spec/app/index.md, "The record, receipts, earnings board, deposit, seasons, proving ground, sponsor programmes, recruiting and terms addresses are unknown to the shell"
+  const patterns = ["/blog/x", "/admin/x", "/slopbot/octo/repo", "/prizes/pz_1", "/sponsor-programmes/x", "/projects/slop/funding", "/projects/slop/manage", "/projects/slop/security", "/projects/slop/awards", "/projects/slop", "/fee/report/sc_1", "/fee/octo/repo/7", "/contributors/octo", "/cycles/slop/2026-12"]
+  try Effect.try(() => assert.deepStrictEqual(patterns.flatMap((path) => [path, `${path}/`]).filter((path) => redirectOf(path) !== "/ 200"), []))
+  try Effect.try(() => assert.deepStrictEqual(
+    ["/list/octo/repo", "/list/octo/repo/", "/go/li/prizes", "/go/li"].map(redirectOf),
+    ["https://slop.cash/projects/new 302", "https://slop.cash/projects/new 302", "https://slop.cash/:splat 302", "https://slop.cash/ 302"],
   ))
   // spec/app/index.md, "A counted link forwards to its page and passes its source on"
   const links: Array<string> = []
@@ -176,12 +192,12 @@ it.effect('Name each page in the served shell head (spec/frontend/routes.md, "Ea
   const sponsorProgrammes = try servedShell("/sponsor-programmes", "local")
   const sponsorProgrammeDetail = try servedShell("/sponsor-programmes/acme-alpha-q1", "local")
   const source = try Effect.try(() => shellSource())
-  const siteDescription = "Contribute to open source or maintain your project with your coding agent."
+  const siteDescription = "Get paid by contributors when you reject a pull request. Add Slopbot to your GitHub repo, free. Plus private security reports, prizes and funded projects."
   const pages = try Effect.try(() => xmlOf(publicFile("pages-sitemap.xml")).texts("loc")[0] ?? [])
   for (const address of [...pages, "https://slop.cash/how-it-works"]) {
     const page = try servedShell(address.slice("https://slop.cash".length), "local")
     try Effect.try(() => assert.deepStrictEqual(
-      [address, count(page, `<link rel="canonical" href="${address}"`), page.includes("<title>Slop: ship and maintain open source</title>"), count(page, siteDescription), count(page, "<noscript>")],
+      [address, count(page, `<link rel="canonical" href="${address}"`), page.includes("<title>Slop: turn your pull requests into money</title>"), count(page, siteDescription), count(page, "<noscript>")],
       [address, 1, false, 0, 1],
     ))
   }
@@ -198,8 +214,8 @@ it.effect('Name each page in the served shell head (spec/frontend/routes.md, "Ea
       count(sponsors, 'href="https://slop.cash/sponsors"'), sponsors.includes("<title>Fund a project · Slop</title>"),
       count(secure, 'href="https://slop.cash/"'), count(secure, 'href="https://slop.cash/secure-your-repo"'), count(secure, 'content="https://slop.cash/secure-your-repo"'),
       count(learn, 'href="https://slop.cash/learn"'), count(learn, 'content="https://slop.cash/learn"'), learn.includes("<title>Learn to code on real projects · Slop</title>"),
-      count(slopbot, 'href="https://slop.cash/slopbot"'), slopbot.includes("<title>Keep junk pull requests out of your repo · Slop</title>"),
-      count(slopbot, 'content="https://slop.cash/og-slop-cash-slopbot.png"'), count(slopbot, 'content="Keep junk pull requests out of your repo."'), count(slopbot, "Reject it and they pay $5. Free for maintainers."), count(slopbot, "og-slop-cash.png"),
+      count(slopbot, 'href="https://slop.cash/slopbot"'), slopbot.includes("<title>Turn your pull requests into money · Slop</title>"),
+      count(slopbot, 'content="https://slop.cash/og-slop-cash-slopbot.png"'), count(slopbot, 'content="Turn your pull requests into money."'), count(slopbot, "Reject it and your project gets 75% after card fees. Free for maintainers."), count(slopbot, "og-slop-cash.png"),
       count(cardTerms, 'href="https://slop.cash/slopbot/terms"'), cardTerms.includes("<title>Card terms for Slopbot · Slop</title>"),
       count(maintainerTerms, 'href="https://slop.cash/slopbot/maintainer-terms"'), maintainerTerms.includes("<title>Maintainer terms for Slopbot · Slop</title>"),
       count(depositTerms, 'href="https://slop.cash/slopbot/deposit-terms"'), depositTerms.includes("<title>Deposit terms for Slopbot · Slop</title>"), depositPage.includes("octo/repo"),
@@ -227,6 +243,10 @@ it.effect('Refuse a method other than GET or HEAD on a data file, naming the all
   try Effect.try(() => assert.deepStrictEqual(
     [methodLine(posted), methodLine(options), postedBody, methodLine(read), read.headers.get("allow")],
     ["405 GET, HEAD application/json; charset=utf-8", "405 GET, HEAD application/json; charset=utf-8", '{"error":"method_not_allowed"}', "200  text/html; charset=utf-8", null],
+  ))
+  try Effect.try(() => assert.deepStrictEqual(
+    documentHead({ ...bare, kind: "FundProject", projectId: "slop" }, undefined),
+    { title: "Fund this pool · Slop", canonical: undefined },
   ))
   const prizeHeads = try Effect.try(() => [
     documentHead({ ...bare, kind: "Prizes" }, undefined),
@@ -266,7 +286,7 @@ it.effect('Share a post on X and embed it elsewhere (spec/backend/blog.md, "Stor
       plain.includes('<meta name="twitter:card" content="summary_large_image" />'), plain.includes("twitter:player"), plain.includes('<meta property="og:type" content="article" />'),
       count(plain, 'content="https://slop.cash/og-slop-cash.png"'), plain.includes("<title>A plain post · Slop</title>"), count(plain, 'href="https://slop.cash/blog/plain-post"'),
       missing.includes("<title>Blog · Slop</title>"), missing.includes("json+oembed"),
-      manage.includes('href="https://slop.cash/blog/manage"'), manage.includes("<title>Slop: ship and maintain open source</title>"),
+      manage.includes('href="https://slop.cash/blog/manage"'), manage.includes("<title>Slop: turn your pull requests into money</title>"),
       index.includes("<title>Blog · Slop</title>"), count(index, 'href="https://slop.cash/blog"')],
     [true, 4, 3, true, true, true, true, true, true, 2, true, 1, true,
       true, false, true, 2, true, 1,
@@ -284,7 +304,7 @@ it.effect('Share a post on X and embed it elsewhere (spec/backend/blog.md, "Stor
   const unread: BlogReads = { head: () => Effect.succeed(undefined), file: () => Effect.succeed(undefined) }
   const outage = try Effect.promise(() => documents(shellAssets(), "local", undefined, unread).fetch(pageRequest("/blog/plain-post")).then((response) => response.text()))
   try Effect.try(() => assert.deepStrictEqual(
-    [outage.includes("<title>Slop: ship and maintain open source</title>"), count(outage, 'href="https://slop.cash/"'), count(outage, "/blog/plain-post"), count(outage, noindex)],
+    [outage.includes("<title>Slop: turn your pull requests into money</title>"), count(outage, 'href="https://slop.cash/"'), count(outage, "/blog/plain-post"), count(outage, noindex)],
     [true, 1, 0, 0],
   ))
   const revalidated = { headers: { "if-none-match": '"shell"' } }

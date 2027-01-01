@@ -54,6 +54,12 @@ export schema ProfileIndex {
   readonly issues?: ProfileIssueHistory
 }
 
+// spec/points/profiles.md, "The browser census keeps every person and omits issue history"
+export const browserProfilesFile = "profiles-browser.json"
+export const browserProfilesPath = "/data/profiles-browser.json"
+export const browserProfilesLimitBytes = 8 * 1024 * 1024
+export const maxFullProfilesBytes = 32 * 1024 * 1024
+
 export error ProfilesInvalid { message: string }
 
 const decodeIndex = Schema.decodeUnknownEffect(ProfileIndex)
@@ -62,6 +68,24 @@ export effect function profileIndexOf(value: unknown) {
   return decodeIndex(value) catch effect () => {
     throw new ProfilesInvalid({ message: "Invalid profile census" })
   }
+}
+
+export function browserProfilesOf(index: ProfileIndex): ProfileIndex {
+  return {
+    schemaVersion: index.schemaVersion,
+    startedAt: index.startedAt,
+    generatedAt: index.generatedAt,
+    repositories: index.repositories,
+    people: index.people,
+  }
+}
+
+export function browserProfilesText(index: ProfileIndex): string {
+  return `${JSON.stringify(browserProfilesOf(index))}\n`
+}
+
+export function browserProfilesAdmissible(bytes: number, includesIssues: boolean): boolean {
+  return bytes > 0 && bytes <= browserProfilesLimitBytes && !includesIssues
 }
 
 export function issueHistoryReconciles(issue: Pick<ProfileIssue, "state" | "reason" | "events">) {

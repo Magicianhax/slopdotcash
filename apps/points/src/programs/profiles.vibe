@@ -1,11 +1,11 @@
-// spec/points/profiles.md, "A profile census carries the counts of removed repositories forward"; spec/points/profiles.md, "A missing issue history is recorded as a coverage gap, never as zero"; spec/points/collectorToken.md, "A request carrying the original App token gets a fresh one from ten minutes before expiry"
+// spec/points/profiles.md, "A profile census carries the counts of removed repositories forward"; spec/points/profiles.md, "A missing issue history is recorded as a coverage gap, never as zero"; spec/points/profiles.md, "The browser census keeps every person and omits issue history"; spec/points/collectorToken.md, "A request carrying the original App token gets a fresh one from ten minutes before expiry"
 import { collectedTargets, fetchRegistry } from "../census/projects.vibe"
 import { graphqlClient } from "../ingestion/graphql.vibe"
 import { actionsToken, collectorRenewal } from "../ingestion/token.vibe"
 import { collectProfileCensus } from "../profiles/census.vibe"
 import { extendPublishedProfiles } from "../profiles/extend.vibe"
 import { repositoryIdentity } from "../profiles/identity.vibe"
-import { ProfilesInvalid, profileIndexOf } from "../profiles/shape.vibe"
+import { ProfilesInvalid, browserProfilesFile, browserProfilesLimitBytes, browserProfilesText, profileIndexOf } from "../profiles/shape.vibe"
 import { assertPublishedProfiles, assertRetainedProfiles } from "../profiles/validate.vibe"
 import { attempt } from "../snapshot/files.vibe"
 
@@ -29,6 +29,19 @@ effect function writeCensus(path: string, value: unknown) {
   try attempt(fs.rename(temporary, path), path, "Profile census could not be replaced")
 }
 
+effect function writeBrowserCensus(censusPath: string, index: Parameters<typeof browserProfilesText>[0]) {
+  const files = try Path.Path
+  const text = browserProfilesText(index)
+  const bytes = new TextEncoder().encode(text).length
+  if (bytes > browserProfilesLimitBytes) throw new ProfilesInvalid({ message: `Browser profile census exceeds ${browserProfilesLimitBytes} bytes` })
+  const path = files.join(files.dirname(censusPath), browserProfilesFile)
+  const fs = try FileSystem.FileSystem
+  try attempt(fs.makeDirectory(files.dirname(path), { recursive: true }), path, "Browser profile census directory could not be created")
+  const temporary = `${path}.tmp`
+  try attempt(fs.writeFileString(temporary, text), path, "Browser profile census could not be written")
+  try attempt(fs.rename(temporary, path), path, "Browser profile census could not be replaced")
+}
+
 effect function registryView() {
   const registered = try fetchRegistry()
   const targets = try collectedTargets(registered)
@@ -41,6 +54,7 @@ effect function collectProfiles(previousPath: string, outputPath: string) {
   try assertRetainedProfiles(previous, registry.identity)
   const result = try collectProfileCensus({ previous, targets: registry.targets, identity: registry.identity })
   try writeCensus(outputPath, result)
+  try writeBrowserCensus(outputPath, result)
   try Console.log(`Published ${result.people.length} profiles`)
 }
 
@@ -49,6 +63,7 @@ effect function publishProfiles(inputPath: string, outputPath: string, current: 
   const { raw, index } = try readCensus(inputPath)
   try assertPublishedProfiles(index, current, registry.ids, registry.identity)
   try writeCensus(outputPath, raw)
+  try writeBrowserCensus(outputPath, index)
 }
 
 effect function extendProfiles(path: string) {
@@ -56,6 +71,7 @@ effect function extendProfiles(path: string) {
   const { index } = try readCensus(path)
   const { census, added } = try extendPublishedProfiles(index, registry.ids, registry.identity)
   try writeCensus(path, census)
+  try writeBrowserCensus(path, census)
   try Console.log(added.length > 0 ? `Added newly active repositories to the retained census: ${added.join(", ")}` : "Published census reconciled with every active repository")
 }
 

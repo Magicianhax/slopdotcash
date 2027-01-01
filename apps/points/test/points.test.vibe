@@ -3281,7 +3281,7 @@ import { seededGithub, slopbotFake } from fakes
     { id: `${prefix}_reopened_${round}`, kind: "reopened", occurredAt: `2026-11-0${round + 1}T11:00:00Z`, reason: null, relatedIssueId: null },
   ])
 
-  it.live('Profile census over a renamed repository (spec/points/profiles.md, "Story: Publish a profile census that never loses counts"; spec/points/profiles.md, "A profile census carries the counts of removed repositories forward"; spec/points/profiles.md, "A renamed repository is followed by its permanent registry identity"; spec/points/profiles.md, "A missing issue history is recorded as a coverage gap, never as zero")', () => effect {
+  it.live('Profile census over a renamed repository (spec/points/profiles.md, "Story: Publish a profile census that never loses counts"; spec/points/profiles.md, "A profile census carries the counts of removed repositories forward"; spec/points/profiles.md, "A renamed repository is followed by its permanent registry identity"; spec/points/profiles.md, "A missing issue history is recorded as a coverage gap, never as zero"; spec/points/profiles.md, "The browser census keeps every person and omits issue history")', () => effect {
     const world = try Effect.try(() => seeded())
     const clock = settableClock(start)
     const environment = ConfigProvider.layer(ConfigProvider.fromUnknown({ GITHUB_TOKEN: "profile-census-token" }))
@@ -3300,6 +3300,7 @@ import { seededGithub, slopbotFake } from fakes
 
         const collected = try outcome(["collect", previous, census])
         const published = try read(census)
+        const browser = try read(`${directory}/data/profiles-browser.json`)
         const firstRequests = world.requests.splice(0)
         const publishedText = try fs.readFileString(census)
         try fs.writeFileString(stale, publishedText)
@@ -3329,9 +3330,29 @@ import { seededGithub, slopbotFake } from fakes
 
         const shown = { avatarUrl: avatarOf(ada) }
         try same(
-          { collected, published, firstRequests, duplicate, keptAfterFailure, nothingCollected, keptWithoutTargets, extended, retainedOnly, staleCurrent, staleWritten, current, currentBytesKept, misuse },
+          { collected, published, browser, firstRequests, duplicate, keptAfterFailure, nothingCollected, keptWithoutTargets, extended, retainedOnly, staleCurrent, staleWritten, current, currentBytesKept, misuse },
           {
             collected: "completed",
+            browser: {
+              schemaVersion: "2",
+              startedAt: startIso,
+              generatedAt: startIso,
+              repositories: [
+                { repository: "Canonry/canonry", count: 3, excluded: 1 },
+                { repository: "ada/gadgets", count: 1, excluded: 0 },
+                { repository: "SlopDotCash/asi", count: 5, excluded: 2 },
+                { repository: "ada/widgets", count: 101, excluded: 0 },
+              ],
+              people: [
+                { id: ada.id, login: ada.login, ...shown, repositories: [
+                  { repository: "Canonry/canonry", merged: 1, open: 1, closed: 0 },
+                  { repository: "ada/gadgets", merged: 1, open: 0, closed: 0 },
+                  { repository: "SlopDotCash/asi", merged: 2, open: 1, closed: 0 },
+                ] },
+                { id: grace.id, login: grace.login, avatarUrl: avatarOf(grace), repositories: [{ repository: "ada/widgets", merged: 101, open: 0, closed: 0 }] },
+                { id: linus.id, login: linus.login, avatarUrl: avatarOf(linus), repositories: [] },
+              ],
+            },
             published: {
               schemaVersion: "2",
               startedAt: startIso,
@@ -6812,6 +6833,11 @@ import { seededGithub, slopbotFake } from fakes
     }
   }
 
+  function browserProfilesAt(generatedAt: string) {
+    const full = profilesAt(generatedAt)
+    return { schemaVersion: full.schemaVersion, startedAt: full.startedAt, generatedAt: full.generatedAt, repositories: full.repositories, people: full.people }
+  }
+
   effect function handlerOf(binding: Parameters<typeof publicDataStore>[0], token: string | undefined) {
     const routes = LiveDataRoutes as Layer.Layer<never, never, HttpRouter.HttpRouter>
     const web = try acquireRelease(sync(() => HttpRouter.toWebHandler(Layer.provideMerge(routes, Layer.mergeAll(publicDataStore(binding, token), webCrypto)), { disableLogger: true })), (made) => promise(() => made.dispose()))
@@ -6823,6 +6849,7 @@ import { seededGithub, slopbotFake } from fakes
     try fs.makeDirectory(`${directory}/points`, { recursive: true })
     try fs.writeFileString(`${directory}/leaderboard.json`, `${JSON.stringify({ schemaVersion: "6", generatedAt, marker })}\n`)
     try fs.writeFileString(`${directory}/profiles.json`, `${JSON.stringify(profilesAt(generatedAt))}\n`)
+    try fs.writeFileString(`${directory}/profiles-browser.json`, `${JSON.stringify(browserProfilesAt(generatedAt))}\n`)
     try fs.writeFileString(`${directory}/points/0.json`, `${JSON.stringify({ marker })}\n`)
     return directory
   }
@@ -6877,7 +6904,7 @@ import { seededGithub, slopbotFake } from fakes
     const fs = try FileSystem.FileSystem
     const authorization = `Bearer ${secret}`
     const files = []
-    for (const name of ["leaderboard.json", "points/0.json", "profiles.json"]) {
+    for (const name of ["leaderboard.json", "points/0.json", "profiles.json", "profiles-browser.json"]) {
       const bytes = try fs.readFile(`${directory}/${name}`)
       const sha256 = try sha256Hex(bytes)
       try answered(handler, `/api/v1/operator/data-files/${sha256}`, { method: "PUT", body: bytes, headers: { authorization, "content-type": "application/octet-stream" } })
@@ -6974,6 +7001,47 @@ import { seededGithub, slopbotFake } from fakes
         racedRun: "newer",
         raced: '200 application/json; charset=utf-8 {"marker":"concurrent"}',
       }))
+    }
+  }), { timeout: 120_000 })
+
+  it.effect(`The publisher emits a compact browser census and refuses one larger than the browser read (spec/points/profiles.md, "The browser census keeps every person and omits issue history"; spec/frontend/views.md, "A profile page reads the compact browser census")`, () => scoped(effect {
+    provide NodeServices.layer, webCrypto, FetchHttpClient.layer {
+      const fs = try FileSystem.FileSystem
+      const mf = try acquireRelease(sync(() => startWorker({ r2: ["PUBLIC_DATA"] })), (started) => promise(() => started.dispose()))
+      const binding = try promise(() => storage(mf, "PUBLIC_DATA"))
+      const open = try handlerOf(binding, secret)
+      const root = try fs.makeTempDirectoryScoped()
+      const generatedAt = first
+      const bulky = {
+        ...profilesAt(generatedAt),
+        issues: { firstObservedAt: generatedAt, repositories: [{ repository: "ada/widgets", count: 1 }], items: [{ id: `I_${"x".repeat(9 * 1024 * 1024)}`, repository: "ada/widgets", number: 1, authorId: null, createdAt: generatedAt, observedAt: generatedAt, state: "OPEN" as const, reason: null, unavailableSince: null, correctedAt: null, events: [] }] },
+      }
+      const roomy = try written(`${root}/roomy`, generatedAt, "roomy")
+      try fs.writeFileString(`${roomy}/profiles.json`, `${JSON.stringify(bulky)}\n`)
+      const roomyRun = try published(open, binding, roomy, secret)
+      const servedFull = try served(binding, "/data/profiles.json")
+      const servedBrowser = try served(binding, "/data/profiles-browser.json")
+      const browserBody = servedBrowser.startsWith("200 ") ? servedBrowser.slice(servedBrowser.indexOf("{")) : servedBrowser
+      const browserParsed = browserBody.startsWith("{") ? try Effect.try(() => JSON.parse(browserBody) as { issues?: unknown; people: unknown }) : { people: [] }
+      const oversized = try written(`${root}/oversized`, generatedAt, "oversized")
+      try fs.writeFileString(`${oversized}/profiles.json`, `${JSON.stringify({ ...profilesAt(generatedAt), people: [{ id: "U_oversized", login: "oversized", avatarUrl: `https://avatars.githubusercontent.com/${"a".repeat(9 * 1024 * 1024)}`, repositories: [] }] })}\n`)
+      const oversizedRun = try published(open, binding, oversized, secret)
+      try Effect.try(() => assert.deepStrictEqual(
+        {
+          roomyRun,
+          fullKeepsIssues: servedFull.includes("ada/widgets") && servedFull.length > 8 * 1024 * 1024,
+          browserOmitsIssues: browserParsed.issues === undefined,
+          browserPeople: Array.isArray(browserParsed.people),
+          oversizedRun,
+        },
+        {
+          roomyRun: "own",
+          fullKeepsIssues: true,
+          browserOmitsIssues: true,
+          browserPeople: true,
+          oversizedRun: "/data/profiles-browser.json exceeds 8388608 bytes",
+        },
+      ))
     }
   }), { timeout: 120_000 })
 }

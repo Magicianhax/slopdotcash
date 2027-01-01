@@ -773,7 +773,7 @@ jobs:
             echo "First staging publication: start from the reviewed profile census."
           else
             curl --fail --silent --show-error --compressed --proto '=https' --tlsv1.2 \
-              --connect-timeout 10 --max-time 180 --max-filesize 8388608 \
+              --connect-timeout 10 --max-time 180 --max-filesize 33554432 \
               --retry 2 --retry-all-errors --retry-delay 2 --retry-max-time 600 \
               "$SLOP_DATA_ORIGIN/data/profiles.json" --output "$previous"
           fi
@@ -816,7 +816,7 @@ jobs:
           else
             node apps/points/dist/programs/main.js snapshot restore "$SLOP_DATA_ORIGIN/data/leaderboard.json" "$leaderboard"
             curl --fail --silent --show-error --compressed --proto '=https' --tlsv1.2 \
-              --connect-timeout 10 --max-time 180 --max-filesize 8388608 \
+              --connect-timeout 10 --max-time 180 --max-filesize 33554432 \
               --retry 2 --retry-all-errors --retry-delay 2 --retry-max-time 600 \
               "$SLOP_DATA_ORIGIN/data/profiles.json" --output "$RUNNER_TEMP/published-profiles.json"
           fi

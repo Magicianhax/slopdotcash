@@ -105,7 +105,8 @@ pure def connectReply(c: Consent, request: int, walletAddress: str, by: int): Co
 When the account already has a different saved payout wallet, Account
 wallets asks whether to replace it ("Register" or "Keep saved"). Keeping the
 saved wallet ends the review with nothing changed; only an explicit
-confirmation continues. The one exception is a claim ("Story: Claim a
+confirmation continues. The vault setup form asks the same way for its one
+network ([owner vault](./ownerVault.md)). The one exception is a claim ("Story: Claim a
 reserved award from one link"), which registers a wallet before it opens the
 payout consent dialog: it never replaces a confirmed address, and only an
 unconfirmed saved address of the award's family, which no vault pays, gives
@@ -132,7 +133,12 @@ typed data for an EVM network, the Solana transaction with its attester slot
 empty and the attester signature beside it, which the dialog verifies over
 the message before the wallet signs. Solflare alone is handed the
 transaction with that verified signature in the attester slot, which the
-dialog empties again before it compares and posts. The
+dialog empties again before it compares and posts. When any other wallet
+returns a transaction that differs from the prepared one, as a wallet that
+adds its own safety instructions to an unsigned transaction does, nothing it
+returned is used and the dialog asks that wallet once more in the same step,
+handing it the transaction with the verified signature in place; a second
+answer that differs is refused (operator decision, 30 December 2026). The
 dialog rebuilds it from the claim, network, vault, version and expiry it
 expects and continues only when the two are identical byte for byte. For a
 Solana prize the server names the registered deployment's kind with the

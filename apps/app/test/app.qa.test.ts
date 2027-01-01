@@ -298,6 +298,7 @@ describe('Offline Emulated Browser QA across all routes, roles, stories, and fau
     await app.publishDataFiles([
       ...published.files,
       { path: "/data/profiles.json", bytes: profilesBytes },
+      { path: "/data/profiles-browser.json", bytes: profilesBytes },
       { path: "/data/record.json", bytes: recordBytes },
       { path: cycleIndexUrl, bytes: cycle.indexBytes },
       { path: cycle.proposalPath, bytes: cycle.proposalBytes },
@@ -372,6 +373,7 @@ describe('Offline Emulated Browser QA across all routes, roles, stories, and fau
         probeOptions: {
           ignoreUrlPatterns: [
             /\/nonexistent-route-404/,
+            /\/api\/v1\/private-reports\/page\?repo=slopdotcash%2Fcharter/,
             /\/api\/v1\/points\/member\?login=slop-contributor/,
             /\/api\/v1\/submission-fee\/(?:items|reports|cards)\//,
           ],

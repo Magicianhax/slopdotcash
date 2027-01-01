@@ -307,6 +307,28 @@ pure val requestedValues = Set(
 > published data is fixed where it is published, and a profile that cannot be
 > read or loaded still says so (owner decision, 30 November 2026).
 
+### A profile page reads the compact browser census
+
+The contributor profile and the contributor directory read
+`/data/profiles-browser.json`. That file carries the published people and
+pull-request counts and omits issue history, so a profile can load when the
+full census is larger than the browser's 8 MiB read. A missing, unreadable
+or oversized compact census leaves the profile unavailable. Journal-only
+contributors still resolve from the Points journal after the compact census
+loads (PRD section 7).
+
+```quint
+pure def compactCensusReadable(present: bool, bytes: int, includesIssues: bool): bool =
+  present and bytes > 0 and bytes <= 8388608 and not(includesIssues)
+pure def lawMissingCompactCensusUnread(bytes: int, includesIssues: bool): bool =
+  not(compactCensusReadable(false, bytes, includesIssues))
+pure def lawOversizedCompactCensusUnread(includesIssues: bool): bool =
+  not(compactCensusReadable(true, 8388609, includesIssues))
+pure val presentValues = Set(true, false)
+pure val bytesValues = Set(0, 1, 8388608, 8388609)
+pure val includesIssuesValues = Set(true, false)
+```
+
 ### A profile login resolves through membership, current actors, directory and journal in that order, and any current source vetoes a stale login
 
 The login's own membership record decides first: it resolves when its login

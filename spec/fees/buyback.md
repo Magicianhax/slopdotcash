@@ -40,7 +40,8 @@ time of its finalized `Resolved` event (`buyback-store.ts`
 `keptSubmissionFees`). Any bridge source network with a published submission
 deposit contract credits kept USDC submission fees on its own network. On
 Base, Slop's part of a kept [card gate deposit](./cardDeposits.md) is kept
-submission fee income too, and the project's part never is.
+submission fee income too, and the project's part never is,
+also when Slop holds it until it pays the project.
 A fee in another token counts once, as its conversion output. Each source key counts once.
 Recording income needs no mode: income from the activation instant counts
 even while the buyback is off, and earlier income never counts.
@@ -186,6 +187,7 @@ cumulative income rounded down, less every commitment. The source wallet,
 receiver, order authority and refund beneficiary are the same reviewed
 fee-wallet identity. Refuse an external call, affiliate fee or unknown
 reserved taker, an order below 25 USDC, above the source wallet's balance
+less the money [due to projects](./projectPayments.md), which is read first,
 or above 1,000 USDC per run, a total
 cost above 10%, a take amount more than 10% below the amount, or more than
 5,000 USDC in the rolling 24 hours. Also refuse

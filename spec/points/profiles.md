@@ -170,6 +170,33 @@ pure def sometimesArchivedIssueKept(p: Profiles): bool = p.phase == Idle and
 pure def sometimesFailureKeepsPrevious(p: Profiles): bool = p.failures > 0 and p.publishedRows.length() > 0
 ```
 
+### The browser census keeps every person and omits issue history
+
+Public profile pages and the contributor directory read a compact census
+derived from the published census. It keeps the schema version, generation
+times, repository coverage and every person, including people who appear
+only in the Points journal's later identity resolution, and it omits issue
+history. The full census stays published at `/data/profiles.json` for
+collection, retained releases and other consumers. The compact census is
+`/data/profiles-browser.json`. The publisher refuses a compact census that
+is empty, larger than the browser's 8 MiB read, or still carries issue
+history. The full census may be larger than 8 MiB, up to the publisher's
+32 MiB data-file bound.
+
+```quint
+pure val maxBrowserProfilesBytes = 8388608
+pure def browserProfilesAdmissible(bytes: int, includesIssues: bool): bool =
+  bytes > 0 and bytes <= maxBrowserProfilesBytes and not(includesIssues)
+pure def lawOversizedBrowserCensusRefused(bytes: int, includesIssues: bool): bool =
+  bytes > maxBrowserProfilesBytes implies not(browserProfilesAdmissible(bytes, includesIssues))
+pure def lawIssueHistoryNeverInBrowserCensus(bytes: int): bool =
+  not(browserProfilesAdmissible(bytes, true))
+pure def lawEmptyBrowserCensusRefused(includesIssues: bool): bool =
+  not(browserProfilesAdmissible(0, includesIssues))
+pure val bytesValues = Set(0, 1, 8388608, 8388609)
+pure val includesIssuesValues = Set(true, false)
+```
+
 ### Simulation samples rename, remove and re-add repositories
 
 ```quint
